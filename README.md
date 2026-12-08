@@ -1,19 +1,12 @@
-# Toolnuri v22 — AdSense privacy disclosure compliance update
+# Toolnuri v23 — Image to PDF editor
 
-Based on v21; all existing tool pages, logic, navigation, SEO and ads code are retained.
+Based on v22 (not on an unverified intervening build). Applies to KO and EN.
 
-## Modified files
-- `ko/privacy/index.html` — explicit notice about advertising-related third-party cookies, web beacons, IP addresses, links to Google's partner-data-use information and ad controls.
-- `en/privacy/index.html` — corresponding English disclosure.
+- Image previews with thumbnails; drag/drop reorder on desktop and up/down accessible buttons for keyboard/mobile.
+- Page margins: none / 5 mm / 10 mm / 20 mm; centered image in A4, Letter, or original-size PDF.
+- Existing PDF-to-image and other tools, SEO, ads script and policy pages kept.
+- Source images processed in browser, not uploaded to Toolnuri servers.
 
-## Important deployment checks
-1. Keep Naver's verification HTML file in the GitHub repository; this ZIP does not contain it.
-2. Confirm privacy pages load at `/ko/privacy/` and `/en/privacy/` after deployment.
-3. Verify actual data processing against deployed ad integrations, server logs, and third-party scripts. This text is a code-based disclosure draft, not legal certification.
-4. If serving personalized ads to users in the EEA, UK or Switzerland, Google's certified consent-management-platform requirements must be addressed separately in AdSense Privacy & messaging. This ZIP does not install a CMP.
-5. Confirm whether GitHub Issues is enabled and accessible; the current contact link is an external channel, not a verified direct email address.
+**Known limitations:** large input files can use considerable browser memory; drag/drop is best on desktop. Original-size pages can be image-sized and scaling preserves aspect ratio. Actual printer margins may differ.
 
-Policy reference: https://support.google.com/publisherpolicies/answer/10437794
-CMP reference: https://support.google.com/adsense/answer/13554116
-
-This update does not guarantee AdSense approval; the previously reported 'low-value content' rejection may have other causes.
+**Deploy:** extract ZIP and upload contents to GitHub repository root; keep existing Naver verification HTML unchanged.
