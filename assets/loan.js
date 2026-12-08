@@ -42,7 +42,7 @@
   }
   status.textContent='';results.hidden=false;
   const sim=simulateExtra(amount,apr,months,monthly,once,onceAt);
-  const saved=Math.max(0,base.interest-sim.interest),shortened=months-sim.months;
+  const saved=Math.max(0,Math.round(base.interest)-Math.round(sim.interest)),shortened=months-sim.months;
   $('saved-interest').textContent=money(saved);
   $('saved-months').textContent=lang==='ko'?`${shortened}개월`:`${shortened} months`;
   $('interest-before-after').textContent=`${money(base.interest)} → ${money(sim.interest)}`;

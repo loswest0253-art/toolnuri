@@ -15,3 +15,9 @@
 3. `/ko/loan/`: 원금 12,000,000원, 연 6%, 1년의 원리금균등 계산 결과 검산. 이 ZIP에 있는 예시는 자체 공식 기반의 예시임.
 4. 핵심 도구의 원래 계산·PDF 작업과 모바일 표시 확인.
 5. 이 버전이 구글 애드센스 승인을 보장하지는 않음. 재심사 여부는 실제 작동 및 내용 검증 후 판단.
+
+
+## v27 final audit patch
+- The extra-payment interest-savings figure now equals the subtraction of the two displayed rounded interest totals (prevents a 1 KRW visual discrepancy).
+- Source audit: 40 tool pages and two language directory pages include Auto Ads; redirect, about/contact/privacy, root landing and 404 pages do not.
+- No other scripts or layouts were changed from v26.
