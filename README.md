@@ -1,12 +1,12 @@
-# Toolnuri v23 — Image to PDF editor
+# 툴누리 v24 — 단위 변환기 사용성 개선
 
-Based on v22 (not on an unverified intervening build). Applies to KO and EN.
+기준: v23 소스 전체 유지.
 
-- Image previews with thumbnails; drag/drop reorder on desktop and up/down accessible buttons for keyboard/mobile.
-- Page margins: none / 5 mm / 10 mm / 20 mm; centered image in A4, Letter, or original-size PDF.
-- Existing PDF-to-image and other tools, SEO, ads script and policy pages kept.
-- Source images processed in browser, not uploaded to Toolnuri servers.
+- 12개 단위 변환 도구(한국어·영어 총 24페이지)에 선택 단위 비교 카드 추가
+- 변환 대상 선택 및 방향 전환, 도구별 실사용 입력 예시 버튼 추가
+- 기존 전체 단위 변환 표·복사 기능 및 다른 도구 기능 유지
+- 정적 JS/CSS만 변경. 기능 코드가 동일 페이지에 이미 연결된 구조를 활용
+- 광고 승인과 검색 색인은 별도이며 승인 보장 없음
 
-**Known limitations:** large input files can use considerable browser memory; drag/drop is best on desktop. Original-size pages can be image-sized and scaling preserves aspect ratio. Actual printer margins may differ.
-
-**Deploy:** extract ZIP and upload contents to GitHub repository root; keep existing Naver verification HTML unchanged.
+배포: 압축 해제 후 내부 파일을 GitHub 저장소에 업로드. 기존 네이버 인증 HTML 유지.
+테스트: 길이 100cm→in, 데이터 1 GiB→MiB, 연비 10km/L→L/100km, 단위 바꾸기 버튼 확인.

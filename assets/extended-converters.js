@@ -6,6 +6,52 @@ const ko=document.documentElement.lang==='ko'; const $=id=>document.getElementBy
 const input=$('amount'),select=$('unit'),results=$('results'),error=$('input-msg');let records=[];
 for(const u of spec.units){const el=document.createElement('option');el.value=u.key;el.textContent=u[ko?'ko':'en'];select.append(el)}
 select.value=spec.initial;
+// v24: focused pair comparison, practical presets, and swap controls.
+const presets={
+ length:[['100 cm','100','cm'],['6 ft','6','ft'],['13.3 in','13.3','in']],
+ weight:[['1 kg','1','kg'],['10 lb','10','lb'],['500 g','500','g']],
+ volume:[['1 L','1','l'],['1 US gal','1','galus'],['250 mL','250','ml']],
+ data:[['1 GiB','1','gib'],['100 MB','100','mb'],['1 GB','1','gb']],
+ pressure:[['1 atm','1','atm'],['32 psi','32','psi'],['100 kPa','100','kpa']],
+ time:[['90 min','90','min'],['48 h','48','h'],['7 days','7','day']],
+ energy:[['1 kWh','1','kwh'],['500 kcal','500','kcal'],['1000 J','1000','j']],
+ power:[['100 kW','100','kw'],['150 PS','150','ps'],['1 hp','1','hp']],
+ fuel:[['10 km/L','10','kml'],['30 US MPG','30','mpgus'],['7 L/100km','7','l100']],
+ torque:[['200 N·m','200','nm'],['100 lb·ft','100','lbft'],['10 kgf·m','10','kgfm']],
+ density:[['1 g/cm³','1','gcm3'],['1000 kg/m³','1000','kgm3'],['62.4 lb/ft³','62.4','lbft3']],
+ angle:[['180°','180','deg'],['π rad','3.141592653589793','rad'],['1 turn','1','turn']]
+};
+const targets={length:'in',weight:'lb',volume:'galus',data:'mib',pressure:'psi',time:'min',energy:'kwh',power:'hp',fuel:'l100',torque:'lbft',density:'gcm3',angle:'rad'};
+const comparison=document.createElement('section'); comparison.className='converter-comparison';comparison.setAttribute('aria-label',ko?'선택 단위 비교':'Selected unit comparison');
+const compareTitle=document.createElement('h3');compareTitle.textContent=ko?'선택 단위 빠른 비교':'Quick conversion comparison';
+const compareDesc=document.createElement('p');compareDesc.className='compare-help';compareDesc.textContent=ko?'변환할 단위를 선택하거나 단위를 서로 바꿔 보세요.':'Choose a target unit or swap the two units.';
+const compareRow=document.createElement('div');compareRow.className='compare-controls';
+const targetLabel=document.createElement('label');targetLabel.className='field';const targetText=document.createElement('span');targetText.textContent=ko?'변환할 단위':'Convert to';
+const targetSelect=document.createElement('select');targetSelect.id='compare-target';targetSelect.setAttribute('aria-label',ko?'변환할 단위':'Target unit');
+for(const u of spec.units){const opt=document.createElement('option');opt.value=u.key;opt.textContent=u[ko?'ko':'en'];targetSelect.append(opt)}
+targetSelect.value=targets[kind];targetLabel.append(targetText,targetSelect);
+const swap=document.createElement('button');swap.type='button';swap.className='subtle-btn compare-swap';swap.textContent=ko?'↔ 단위 바꾸기':'↔ Swap units';
+const comparisonResult=document.createElement('div');comparisonResult.className='compare-output';comparisonResult.setAttribute('aria-live','polite');
+const compareValue=document.createElement('strong');compareValue.className='compare-main';
+const compareBasis=document.createElement('small');compareBasis.className='compare-basis';comparisonResult.append(compareValue,compareBasis);
+compareRow.append(targetLabel,swap);comparison.append(compareTitle,compareDesc,compareRow,comparisonResult);
+const presetRow=document.createElement('div');presetRow.className='converter-presets';
+const presetLabel=document.createElement('span');presetLabel.textContent=ko?'자주 쓰는 값':'Try an example';presetRow.append(presetLabel);
+for(const [label,value,unit] of presets[kind]){const b=document.createElement('button');b.className='subtle-btn';b.type='button';b.textContent=label;b.addEventListener('click',()=>{input.value=value;select.value=unit;show();});presetRow.append(b)}
+comparison.append(presetRow);
+const resultHeader=document.querySelector('.results-head');if(resultHeader)resultHeader.before(comparison);
+function parsedValue(){const raw=input.value.trim().replace(/,/g,'');if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))return NaN;return Number(raw)}
+function updateCompare(){const value=parsedValue();const from=spec.units.find(u=>u.key===select.value);const to=spec.units.find(u=>u.key===targetSelect.value);
+if(!from||!to||!Number.isFinite(value)||(kind==='fuel'&&value<=0)||(kind==='data'&&value<0)){
+compareValue.textContent='—';compareBasis.textContent=ko?'올바른 값을 입력해 주세요.':'Enter a valid value.';return;}
+const result=converted(value,from,to);compareValue.textContent=fmt(result)+' '+to.key;
+compareBasis.textContent=fmt(value)+' '+from.key+' = '+fmt(result)+' '+to.key;
+}
+targetSelect.addEventListener('change',updateCompare);
+swap.addEventListener('click',()=>{const value=parsedValue();const oldFrom=spec.units.find(u=>u.key===select.value);const oldTo=spec.units.find(u=>u.key===targetSelect.value);
+if(!Number.isFinite(value)||!oldFrom||!oldTo||(kind==='fuel'&&value<=0)||(kind==='data'&&value<0))return;
+const next=converted(value,oldFrom,oldTo);if(!Number.isFinite(next))return;
+input.value=String(Number(next.toPrecision(13)));select.value=oldTo.key;targetSelect.value=oldFrom.key;show();});
 function converted(x,src,target){
  if(kind==='fuel'){
    const kml = src.key==='kml'?x:src.key==='l100'?100/x:src.key==='mpgus'? x*1.609344/3.785411784 : x*1.609344/4.54609;
@@ -17,7 +63,7 @@ function converted(x,src,target){
 }
 const fmt=v=>Number.isFinite(v)?new Intl.NumberFormat(ko?'ko-KR':'en-US',{maximumFractionDigits:10}).format(Math.abs(v)<1e-13?0:v):'—';
 let timer;async function copy(txt){try{await navigator.clipboard.writeText(txt)}catch{const t=document.createElement('textarea');t.value=txt;document.body.append(t);t.select();document.execCommand('copy');t.remove()}const toast=$('toast');toast.textContent=ko?'복사했어요.':'Copied.';toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,1600)}
-function show(){records=[];results.replaceChildren();error.textContent='';let raw=input.value.trim().replace(/,/g,'');
+function show(){updateCompare();records=[];results.replaceChildren();error.textContent='';let raw=input.value.trim().replace(/,/g,'');
  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)||!Number.isFinite(Number(raw))){error.textContent=ko?'올바른 숫자를 입력해 주세요.':'Enter a valid number.';return}
  const v=Number(raw);if(kind==='fuel'&&v<=0){error.textContent=ko?'연비는 0보다 커야 합니다.':'Fuel economy must be greater than zero.';return}
  if(kind==='data'&&v<0){error.textContent=ko?'용량은 0 이상이어야 합니다.':'Data size must not be negative.';return}
