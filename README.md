@@ -1,9 +1,13 @@
-# 툴누리 v29 — 수식·단위 표기 정리
+# Toolnuri v30 — Image utilities
 
-기준: v28. 도구 계산 로직, SEO, 광고 설정 및 URL 구조는 변경하지 않았습니다.
+Based on v29 source. Adds five standalone image utilities in Korean and English:
 
-- 한국어 각도 변환기의 `πrad`, `2πrad`, `π/4rad`를 `π rad`, `2π rad`, `π/4 rad`로 정리
-- 넓이·데이터·에너지·길이·압력·부피·무게·출력 설명의 일부 숫자·단위 사이 공백과 숫자 표기를 일관화
-- 기존 네이버 인증 파일은 배포 시 삭제하지 마세요.
+- Image compression (JPEG/WebP quality, optional pixel dimensions)
+- Image format conversion (PNG/JPG/WebP)
+- Multi-size ICO creation (PNG entries in ICO container)
+- Image resize (pixel dimensions, aspect ratio lock)
+- Image upscale (2x/4x canvas interpolation, optional sharpening; **not AI restoration**)
 
-HTML 페이지 수와 자바스크립트 파일은 기존과 동일하게 유지했습니다.
+Browser processing; no file upload to site server. Canvas export may strip metadata and animation. PNG quality slider is not meaningful; output may be larger. ICO embeds PNG images and may not work with legacy readers. No promise of AdSense approval.
+
+Deploy files inside this directory to the repo root. Preserve Naver verification HTML on GitHub. Test with real photos in Chrome and mobile after deploy.
