@@ -66,5 +66,46 @@ window.ToolnuriImageFormats = (() => {
     push(0,0x3b);
     return new Blob([new Uint8Array(out)],{type:'image/gif'});
   }
-  return {bmp,gif};
+  function tiff(canvas) {
+    // Baseline little-endian TIFF, uncompressed 8-bit RGB, one page.
+    // Alpha is flattened to white. No EXIF/animation is retained.
+    const w=canvas.width,h=canvas.height;
+    if(w<1||h<1||w>8192||h>8192||w*h>12000000)throw new Error('tiff-limit');
+    const rgba=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+    const pixelBytes=w*h*3;
+    const entryCount=13,ifdOffset=8,entriesOffset=ifdOffset+2;
+    const afterIFD=entriesOffset+entryCount*12+4;
+    const bitsOffset=afterIFD, xresOffset=bitsOffset+6, yresOffset=xresOffset+8;
+    const pixelsOffset=yresOffset+8;
+    const buf=new ArrayBuffer(pixelsOffset+pixelBytes),dv=new DataView(buf),bytes=new Uint8Array(buf);
+    bytes[0]=0x49;bytes[1]=0x49;dv.setUint16(2,42,true);dv.setUint32(4,ifdOffset,true);
+    dv.setUint16(ifdOffset,entryCount,true);
+    let e=entriesOffset;
+    const tag=(id,type,count,val)=>{dv.setUint16(e,id,true);dv.setUint16(e+2,type,true);dv.setUint32(e+4,count,true);if(type===3&&count===1)dv.setUint16(e+8,val,true);else dv.setUint32(e+8,val,true);e+=12;};
+    tag(256,4,1,w);                 // ImageWidth
+    tag(257,4,1,h);                 // ImageLength
+    tag(258,3,3,bitsOffset);        // BitsPerSample
+    tag(259,3,1,1);                 // Compression: none
+    tag(262,3,1,2);                 // PhotometricInterpretation: RGB
+    tag(273,4,1,pixelsOffset);      // StripOffsets
+    tag(277,3,1,3);                 // SamplesPerPixel
+    tag(278,4,1,h);                 // RowsPerStrip
+    tag(279,4,1,pixelBytes);        // StripByteCounts
+    tag(282,5,1,xresOffset);        // XResolution
+    tag(283,5,1,yresOffset);        // YResolution
+    tag(284,3,1,1);                 // PlanarConfiguration: contiguous
+    tag(296,3,1,2);                 // ResolutionUnit: inch
+    dv.setUint32(e,0,true);         // no next IFD
+    for(let i=0;i<3;i++)dv.setUint16(bitsOffset+i*2,8,true);
+    dv.setUint32(xresOffset,72,true);dv.setUint32(xresOffset+4,1,true);
+    dv.setUint32(yresOffset,72,true);dv.setUint32(yresOffset+4,1,true);
+    for(let i=0,j=pixelsOffset;i<rgba.length;i+=4){
+      const a=rgba[i+3]/255;
+      bytes[j++]=Math.round(rgba[i]*a+255*(1-a));
+      bytes[j++]=Math.round(rgba[i+1]*a+255*(1-a));
+      bytes[j++]=Math.round(rgba[i+2]*a+255*(1-a));
+    }
+    return new Blob([buf],{type:'image/tiff'});
+  }
+  return {bmp,gif,tiff};
 })();

@@ -55,6 +55,7 @@
   async function exportBlob(c,type,q){
     if(type==='image/bmp')return window.ToolnuriImageFormats.bmp(c);
     if(type==='image/gif')return window.ToolnuriImageFormats.gif(c);
+    if(type==='image/tiff')return window.ToolnuriImageFormats.tiff(c);
     return blob(c,type,q);
   }
   function inputMime(){
@@ -131,7 +132,7 @@
         const c=mode==='resize'?resizeCanvas(w,h,bitmap,fit,background):canvas(w,h,bitmap,background);
         if(mode==='upscale')sharpen(c,+$('sharpness').value/100);
         const b=await exportBlob(c,type,q);
-        const ext=({ 'image/jpeg':'jpg','image/webp':'webp','image/png':'png','image/gif':'gif','image/bmp':'bmp'})[type];
+        const ext=({ 'image/jpeg':'jpg','image/webp':'webp','image/png':'png','image/gif':'gif','image/bmp':'bmp','image/tiff':'tif'})[type];
         const animated=inputMime()==='image/gif'&&type==='image/gif';
         useResult(b,ext,`${fmt(w)} × ${fmt(h)} px${animated?msg(' · GIF 첫 프레임만 저장',' · GIF first frame only'):''}`);
         if(mode==='compress'){
@@ -145,7 +146,7 @@
         }
 
       }
-    }catch(e){setStatus(e.message==='dimensions'?msg('출력 크기는 각 변 8192px 이하, 총 3천만 픽셀 이하여야 합니다.','Output must be at most 8192px per side and 30 million pixels.'):e.message==='sharpen-limit'?msg('선명도 보정은 1,200만 픽셀 이하에서만 지원합니다.','Sharpening is limited to 12 million pixels.'):e.message==='unsupported'?msg('이 브라우저는 선택한 출력 형식을 지원하지 않습니다.','This browser does not support the selected output format.'):msg('변환에 실패했습니다. 파일 또는 설정을 확인하세요.','Processing failed. Check the file and settings.'),true);}
+    }catch(e){setStatus(e.message==='dimensions'?msg('출력 크기는 각 변 8192px 이하, 총 3천만 픽셀 이하여야 합니다.','Output must be at most 8192px per side and 30 million pixels.'):e.message==='tiff-limit'?msg('TIFF 출력은 최대 1,200만 픽셀까지 지원합니다.','TIFF output is limited to 12 million pixels.'):e.message==='sharpen-limit'?msg('선명도 보정은 1,200만 픽셀 이하에서만 지원합니다.','Sharpening is limited to 12 million pixels.'):e.message==='unsupported'?msg('이 브라우저는 선택한 출력 형식을 지원하지 않습니다.','This browser does not support the selected output format.'):msg('변환에 실패했습니다. 파일 또는 설정을 확인하세요.','Processing failed. Check the file and settings.'),true);}
     finally{locked=false;$('img-run').disabled=false;inp.disabled=false;}
   });
   const quality=$('quality');if(quality)quality.addEventListener('input',()=>$('quality-value').textContent=quality.value+'%');
