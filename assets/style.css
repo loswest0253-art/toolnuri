@@ -134,3 +134,15 @@
 
 /* v32: crop/pad/stretch and measured output-size advice */
 .image-fit-field[hidden]{display:none!important}.image-compression-advice{margin-top:17px;padding:14px 16px;border:1px solid #d1e2f7;background:#fff;border-radius:10px}.image-compression-advice strong{font-size:13px;color:#234870}.image-compression-advice p{margin:7px 0;font-size:12px;line-height:1.6}.image-compression-advice button{margin-top:7px}
+
+/* v33 reproducible image processing demonstrations */
+.case-study{margin:28px 0 36px;padding:clamp(18px,3vw,28px);border:1px solid #dce5ef;border-radius:16px;background:#fbfdff;color:#263747}
+.case-study h2{font-size:1.25rem;line-height:1.4;margin:0 0 12px}
+.case-study p{line-height:1.75;margin:0 0 14px}
+.case-download{display:inline-block;padding:11px 16px;border-radius:10px;background:#eaf2ff;color:#194c8e;font-weight:650;text-decoration:none;margin:3px 0 18px}
+.case-download:hover,.case-download:focus{background:#dae9ff;text-decoration:underline}
+.case-table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:14px;font-size:.94rem}
+.case-table th,.case-table td{border-bottom:1px solid #e2e9f2;padding:11px 9px;text-align:left;vertical-align:top;line-height:1.5;overflow-wrap:break-word}
+.case-table th{width:29%;color:#23476e;font-weight:650}
+.case-study .case-note{font-size:.9rem;color:#52616d;margin:0}
+@media(max-width:560px){.case-table th{width:37%}.case-table th,.case-table td{padding:9px 5px;font-size:.87rem}}
