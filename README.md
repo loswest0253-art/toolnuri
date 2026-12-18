@@ -1,13 +1,11 @@
-# Toolnuri v30 — Image utilities
+# Toolnuri v31 — Image format & size tools
 
-Based on v29 source. Adds five standalone image utilities in Korean and English:
-
-- Image compression (JPEG/WebP quality, optional pixel dimensions)
-- Image format conversion (PNG/JPG/WebP)
-- Multi-size ICO creation (PNG entries in ICO container)
-- Image resize (pixel dimensions, aspect ratio lock)
-- Image upscale (2x/4x canvas interpolation, optional sharpening; **not AI restoration**)
-
-Browser processing; no file upload to site server. Canvas export may strip metadata and animation. PNG quality slider is not meaningful; output may be larger. ICO embeds PNG images and may not work with legacy readers. No promise of AdSense approval.
-
-Deploy files inside this directory to the repo root. Preserve Naver verification HTML on GitHub. Test with real photos in Chrome and mobile after deploy.
+Changes:
+- Image converter: JPG, PNG, WebP, still GIF (single frame), BMP exports; matching input formats.
+- Two focused conversion pages in both languages: JPG to PNG, JPG to GIF, each with a working converter and format-specific explanations.
+- Compression: preserve original output format by default, or choose JPG, PNG, WebP, still GIF, BMP. Preserving format means re-encoding, not necessarily smaller. GIF frames are not preserved.
+- Resize: keep source aspect ratio, independent width+height, or user-selected width:height aspect ratio.
+- All transformations run in the browser. Source files are not uploaded.
+- Important: GIF output is an 8-bit, one-frame GIF with a fixed palette; it is not animation. BMP is 24-bit without transparency. JPEG has white backdrop.
+- Existing Pages deployment, verification HTML and other files are preserved if you upload without deleting files.
+- Test with a nontrivial photographic image and a transparent PNG, especially GIF/BMP output.

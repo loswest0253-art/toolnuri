@@ -3,6 +3,7 @@
   const root = document.querySelector('[data-image-tool]');
   if (!root) return;
   const mode = root.dataset.imageTool;
+  const presetFormat = root.dataset.outputPreset || '';
   const ko = document.documentElement.lang === 'ko';
   const $ = (id) => document.getElementById(id);
   const inp = $('img-file'), status = $('img-status'), result = $('img-result'), img = $('img-preview');
@@ -18,12 +19,12 @@
     reset();selected=null;
     const f=inp.files?.[0];if(!f){img.hidden=true;return;}
     if(f.size>cap){setStatus(msg('16 MB 이하 이미지를 선택하세요.','Choose an image under 16 MB.'),true);return;}
-    if(!/^image\/(jpeg|png|webp|gif|bmp)$/.test(f.type)){setStatus(msg('JPG, PNG, WebP, GIF, BMP 형식만 지원합니다.','Supported: JPG, PNG, WebP, GIF, BMP.'),true);return;}
+    if(!/^image\/(jpeg|png|webp|gif|bmp|x-ms-bmp)$/.test(f.type)&&!(/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)&&(!f.type||f.type==='application/octet-stream'))){setStatus(msg('JPG, PNG, WebP, GIF, BMP 형식만 지원합니다.','Supported: JPG, PNG, WebP, GIF, BMP.'),true);return;}
     try{
       const bitmap=await decode(f); selected={file:f,bitmap,width:bitmap.width,height:bitmap.height};
       img.hidden=false; img.src=URL.createObjectURL(f); img.onload=()=>URL.revokeObjectURL(img.src);
       $('original-info').textContent=`${fmt(bitmap.width)} × ${fmt(bitmap.height)} px · ${readable(f.size)}`;
-      if($('new-width')){$('new-width').value=bitmap.width;$('new-height').value=bitmap.height;}
+      if($('new-width')){$('new-width').value=bitmap.width;$('new-height').value=bitmap.height;updateResize();}
       setStatus(msg('파일을 불러왔습니다. 옵션을 선택하고 실행하세요.','Image loaded. Choose options and run the tool.'));
     }catch(e){setStatus(msg('이미지를 읽을 수 없습니다. 다른 파일을 선택하세요.','Could not decode this image. Try another file.'),true);}
   });
@@ -36,6 +37,18 @@
     return c;
   }
   function blob(c,type,quality){return new Promise((resolve,reject)=>c.toBlob(b=>{if(!b)return reject(new Error('encode')); if(type!=='image/png'&&b.type!==type)return reject(new Error('unsupported'));resolve(b)},type,quality));}
+  async function exportBlob(c,type,q){
+    if(type==='image/bmp')return window.ToolnuriImageFormats.bmp(c);
+    if(type==='image/gif')return window.ToolnuriImageFormats.gif(c);
+    return blob(c,type,q);
+  }
+  function inputMime(){
+    const type=selected.file.type.toLowerCase()==='image/x-ms-bmp'?'image/bmp':selected.file.type.toLowerCase();
+    if(['image/png','image/jpeg','image/webp','image/bmp','image/gif'].includes(type))return type;
+    const ext=selected.file.name.split('.').pop().toLowerCase();
+    return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',bmp:'image/bmp',gif:'image/gif'})[ext]||'image/png';
+  }
+  function outputMime(){const chosen=$('output-format').value;return chosen==='original'?inputMime():chosen;}
   function useResult(b,extension,extra=''){
     revoke();latestUrl=URL.createObjectURL(b);
     const name=selected.file.name.replace(/\.[^.]+$/,'').replace(/[<>"'&]/g,'_');
@@ -61,23 +74,48 @@
       if(mode==='ico'){const b=await icoBlob(bitmap);useResult(b,'ico',msg('16~256px 다중 크기 아이콘','Multi-size icon (16–256px)'));}
       else{
         let w=width,h=height,type='image/webp',q=.8;
-        if(mode==='compress'){const max=+$('max-edge').value||0; if(max>0&&Math.max(w,h)>max){const scale=max/Math.max(w,h);w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));}q=+$('quality').value/100;type=$('output-format').value;}
-        if(mode==='convert'){type=$('output-format').value;q=.92;}
-        if(mode==='resize'){w=Number($('new-width').value);h=Number($('new-height').value);type=$('output-format').value;}
+        if(mode==='compress'){const max=+$('max-edge').value||0; if(max>0&&Math.max(w,h)>max){const scale=max/Math.max(w,h);w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));}q=+$('quality').value/100;type=outputMime();}
+        if(mode==='convert'){type=outputMime();q=.92;}
+        if(mode==='resize'){w=Number($('new-width').value);h=Number($('new-height').value);type=outputMime();}
         if(mode==='upscale'){const factor=+$('scale-factor').value;w=Math.round(width*factor);h=Math.round(height*factor);type='image/png';}
         limits(w,h);
         const c=canvas(w,h,bitmap,type==='image/jpeg'?'#ffffff':null);
         if(mode==='upscale')sharpen(c,+$('sharpness').value/100);
-        const b=await blob(c,type,q);
-        const ext=type==='image/jpeg'?'jpg':type==='image/webp'?'webp':'png';
-        useResult(b,ext,`${fmt(w)} × ${fmt(h)} px`);
+        const b=await exportBlob(c,type,q);
+        const ext=({ 'image/jpeg':'jpg','image/webp':'webp','image/png':'png','image/gif':'gif','image/bmp':'bmp'})[type];
+        const animated=inputMime()==='image/gif'&&type==='image/gif';
+        useResult(b,ext,`${fmt(w)} × ${fmt(h)} px${animated?msg(' · GIF 첫 프레임만 저장',' · GIF first frame only'):''}`);
+        if(mode==='compress'&&b.size>=selected.file.size)setStatus(msg('변환됐지만 용량이 줄지 않았습니다. 품질·크기를 낮추거나 다른 형식을 선택해 보세요.','Converted, but file did not shrink. Try lower quality, smaller dimensions or another format.'));
+
       }
     }catch(e){setStatus(e.message==='dimensions'?msg('출력 크기는 각 변 8192px 이하, 총 3천만 픽셀 이하여야 합니다.','Output must be at most 8192px per side and 30 million pixels.'):e.message==='sharpen-limit'?msg('선명도 보정은 1,200만 픽셀 이하에서만 지원합니다.','Sharpening is limited to 12 million pixels.'):e.message==='unsupported'?msg('이 브라우저는 선택한 출력 형식을 지원하지 않습니다.','This browser does not support the selected output format.'):msg('변환에 실패했습니다. 파일 또는 설정을 확인하세요.','Processing failed. Check the file and settings.'),true);}
     finally{locked=false;$('img-run').disabled=false;}
   });
   const quality=$('quality');if(quality)quality.addEventListener('input',()=>$('quality-value').textContent=quality.value+'%');
-  if(mode==='resize'){
-    let lock=true; const btn=$('ratio-lock');btn.addEventListener('click',()=>{lock=!lock;btn.setAttribute('aria-pressed',String(lock));btn.textContent=lock?msg('비율 유지: 켜짐','Keep ratio: on'):msg('비율 유지: 꺼짐','Keep ratio: off');});
-    for(const side of ['width','height'])$('new-'+side).addEventListener('input',()=>{if(!selected||!lock)return;const v=Number($('new-'+side).value);if(!Number.isFinite(v)||v<=0)return;const ratio=selected.width/selected.height;if(side==='width')$('new-height').value=Math.max(1,Math.round(v/ratio));else $('new-width').value=Math.max(1,Math.round(v*ratio));});
+  function updateResize(){
+    if(mode!=='resize'||!selected)return;
+    const method=$('resize-mode').value;
+    const w=Number($('new-width').value),h=Number($('new-height').value);
+    const info=$('resize-info');
+    if(info)info.textContent=method==='free'?msg('가로·세로를 독립적으로 입력합니다. 이미지가 늘어날 수 있습니다.','Width and height are independent; image may be distorted.'):
+      method==='custom'?msg('입력한 가로:세로 비율을 기준으로 높이를 자동 계산합니다.','Height is calculated from your custom width:height ratio.'):
+      msg('원본 이미지의 가로:세로 비율을 유지합니다.','Original aspect ratio is preserved.');
+    const ratioInputs=$('custom-ratio-fields');if(ratioInputs)ratioInputs.hidden=method!=='custom';
   }
+  if(mode==='resize'){
+    $('resize-mode').addEventListener('change',()=>{updateResize();recalc('width');});
+    const recalc=(side)=>{
+      if(!selected)return;
+      const method=$('resize-mode').value;if(method==='free')return;
+      const w=Number($('new-width').value),h=Number($('new-height').value);
+      const ratio=method==='custom'?(Number($('ratio-x').value)/Number($('ratio-y').value)):(selected.width/selected.height);
+      if(!Number.isFinite(ratio)||ratio<=0)return;
+      if(side==='width'&&Number.isFinite(w)&&w>0)$('new-height').value=Math.max(1,Math.round(w/ratio));
+      if(side==='height'&&Number.isFinite(h)&&h>0)$('new-width').value=Math.max(1,Math.round(h*ratio));
+    };
+    for(const side of ['width','height'])$('new-'+side).addEventListener('input',()=>recalc(side));
+    for(const id of ['ratio-x','ratio-y'])$(id).addEventListener('input',()=>recalc('width'));
+    updateResize();
+  }
+  if(mode==='convert'&&presetFormat){$('output-format').value=presetFormat;}
 })();
