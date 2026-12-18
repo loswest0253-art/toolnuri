@@ -16,6 +16,7 @@
   function reset(){revoke(); result.hidden=true; result.innerHTML='';}
   const cap=16000000;
   inp.addEventListener('change', async ()=>{
+    if(locked){setStatus(msg('처리가 끝난 뒤 새 파일을 선택하세요.','Wait until processing finishes before choosing another file.'),true);return;}
     reset();selected=null;
     const f=inp.files?.[0];if(!f){img.hidden=true;return;}
     if(f.size>cap){setStatus(msg('16 MB 이하 이미지를 선택하세요.','Choose an image under 16 MB.'),true);return;}
@@ -36,6 +37,20 @@
     if(source)x.drawImage(source,0,0,w,h);
     return c;
   }
+  function resizeCanvas(w,h,source,fit,background){
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+    if(background){x.fillStyle=background;x.fillRect(0,0,w,h);}
+    const sw=source.width,sh=source.height;
+    if(fit==='contain'){
+      const scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale;
+      x.drawImage(source,(w-dw)/2,(h-dh)/2,dw,dh);
+    }else if(fit==='cover'){
+      const scale=Math.max(w/sw,h/sh),cw=w/scale,ch=h/scale;
+      x.drawImage(source,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,w,h);
+    }else{x.drawImage(source,0,0,w,h);}
+    return c;
+  }
   function blob(c,type,quality){return new Promise((resolve,reject)=>c.toBlob(b=>{if(!b)return reject(new Error('encode')); if(type!=='image/png'&&b.type!==type)return reject(new Error('unsupported'));resolve(b)},type,quality));}
   async function exportBlob(c,type,q){
     if(type==='image/bmp')return window.ToolnuriImageFormats.bmp(c);
@@ -54,8 +69,40 @@
     const name=selected.file.name.replace(/\.[^.]+$/,'').replace(/[<>"'&]/g,'_');
     result.hidden=false;
     const saved=selected.file.size-b.size;
-    result.innerHTML=`<h3>${msg('처리 결과','Result')}</h3><p>${msg('원본','Original')}: <strong>${readable(selected.file.size)}</strong> · ${msg('출력','Output')}: <strong>${readable(b.size)}</strong>${extra?` · ${extra}`:''}</p><p>${saved>0?msg('감소','Saved'):msg('크기 변화','Size change')}: ${fmt(Math.abs(saved)/Math.max(1,selected.file.size)*100)}% ${saved<0?msg('(출력 파일이 더 큽니다)','(output is larger)'):''}</p><a class="image-download" download="${name}.${extension}" href="${latestUrl}">${msg('파일 다운로드','Download file')} ↓</a>`;
+    result.innerHTML=`<h3>${msg('처리 결과','Result')}</h3><p>${msg('원본','Original')}: <strong>${readable(selected.file.size)}</strong> · ${msg('출력','Output')}: <strong>${readable(b.size)}</strong>${extra?` · ${extra}`:''}</p><p>${saved>0?msg('용량 절감','Size reduction'):saved<0?msg('용량 증가','Size increase'):msg('용량 변화 없음','No size change')}: ${fmt(Math.abs(saved)/Math.max(1,selected.file.size)*100)}%</p><a class="image-download" download="${name}.${extension}" href="${latestUrl}">${msg('파일 다운로드','Download file')} ↓</a>`;
     setStatus(msg('처리 완료. 결과를 내려받아 확인하세요.','Done. Download and inspect the output.'));
+  }
+  async function compressionComparison(c,selectedMime,selectedBlob){
+    // Compare compatible common photo formats, never change a user's chosen output without consent.
+    const options=[{mime:'image/jpeg',label:'JPG',quality:.8},{mime:'image/webp',label:'WebP',quality:.8}];
+    const sizes=[];
+    for(const option of options){
+      try{
+        const test=await blob(c,option.mime,option.quality);
+        sizes.push({...option,size:test.size,blob:test});
+      }catch(e){/* Browser may lack WebP support */}
+    }
+    if(!sizes.length)return;
+    sizes.sort((a,b)=>a.size-b.size);
+    const best=sizes[0], comparison=document.createElement('div');
+    comparison.className='image-compression-advice';
+    const title=document.createElement('strong');title.textContent=msg('JPG·WebP 용량 비교 (품질 80%, 같은 픽셀)','JPG/WebP size comparison (80% quality, same pixels)');comparison.append(title);
+    const p=document.createElement('p');
+    p.textContent=sizes.map(o=>`${o.label}: ${readable(o.size)}`).join(' · ');comparison.append(p);
+    const advice=document.createElement('p');
+    advice.textContent=msg(`비교한 형식 중 ${best.label}가 가장 작습니다. JPG는 투명 배경을 지원하지 않으며 화질은 직접 확인하세요.`,`Among tested formats, ${best.label} is smallest. JPG does not support transparency; inspect quality before using.`);
+    comparison.append(advice);
+    if(best.mime!==selectedMime&&best.size<selectedBlob.size){
+      const button=document.createElement('button');button.type='button';button.className='subtle-btn';
+      button.textContent=msg(`더 작은 ${best.label} 파일 받기`,`Download smaller ${best.label} file`);
+      button.addEventListener('click',()=>{
+        const u=URL.createObjectURL(best.blob),a=document.createElement('a');
+        a.href=u;a.download=selected.file.name.replace(/\.[^.]+$/,'')+(best.mime==='image/jpeg'?'.jpg':'.webp');
+        document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);
+      });comparison.append(button);
+    }
+    // Guard against a second file being selected while asynchronous encoding runs.
+    return comparison;
   }
   function limits(w,h){if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1||w>8192||h>8192||w*h>30000000)throw new Error('dimensions');}
   function sharpen(c,amount){if(!amount)return; const w=c.width,h=c.height;if(w*h>12000000)throw new Error('sharpen-limit');const ctx=c.getContext('2d',{willReadFrequently:true});const orig=ctx.getImageData(0,0,w,h),out=ctx.createImageData(w,h);out.data.set(orig.data);const a=Math.min(.65,amount);
@@ -68,9 +115,9 @@
   $('img-run').addEventListener('click',async()=>{
     if(locked)return;
     if(!selected){setStatus(msg('먼저 이미지를 선택하세요.','Select an image first.'),true);return;}
-    locked=true;$('img-run').disabled=true;reset();setStatus(msg('처리 중…','Processing…'));
+    locked=true;$('img-run').disabled=true;inp.disabled=true;reset();setStatus(msg('처리 중…','Processing…'));
     try{
-      const {bitmap,width,height}=selected;
+      const {bitmap,width,height}=selected; const processedFile=selected.file;
       if(mode==='ico'){const b=await icoBlob(bitmap);useResult(b,'ico',msg('16~256px 다중 크기 아이콘','Multi-size icon (16–256px)'));}
       else{
         let w=width,h=height,type='image/webp',q=.8;
@@ -79,17 +126,27 @@
         if(mode==='resize'){w=Number($('new-width').value);h=Number($('new-height').value);type=outputMime();}
         if(mode==='upscale'){const factor=+$('scale-factor').value;w=Math.round(width*factor);h=Math.round(height*factor);type='image/png';}
         limits(w,h);
-        const c=canvas(w,h,bitmap,type==='image/jpeg'?'#ffffff':null);
+        const fit=(mode==='resize'&&$('resize-mode').value==='custom')?$('fit-mode').value:'stretch';
+        const background=(type==='image/jpeg'||(mode==='resize'&&fit==='contain'))?'#ffffff':null;
+        const c=mode==='resize'?resizeCanvas(w,h,bitmap,fit,background):canvas(w,h,bitmap,background);
         if(mode==='upscale')sharpen(c,+$('sharpness').value/100);
         const b=await exportBlob(c,type,q);
         const ext=({ 'image/jpeg':'jpg','image/webp':'webp','image/png':'png','image/gif':'gif','image/bmp':'bmp'})[type];
         const animated=inputMime()==='image/gif'&&type==='image/gif';
         useResult(b,ext,`${fmt(w)} × ${fmt(h)} px${animated?msg(' · GIF 첫 프레임만 저장',' · GIF first frame only'):''}`);
-        if(mode==='compress'&&b.size>=selected.file.size)setStatus(msg('변환됐지만 용량이 줄지 않았습니다. 품질·크기를 낮추거나 다른 형식을 선택해 보세요.','Converted, but file did not shrink. Try lower quality, smaller dimensions or another format.'));
+        if(mode==='compress'){
+          if(b.size>=selected.file.size)setStatus(msg('출력 용량이 같거나 더 큽니다. 다른 형식을 비교해 보세요.','Output is equal or larger; compare other formats.'));
+          if(w*h<=8000000){
+            const comparison=await compressionComparison(c,type,b);
+            if(comparison && selected && selected.file===processedFile && !result.hidden)result.append(comparison);
+          }else{
+            const p=document.createElement('p');p.textContent=msg('대형 이미지에서는 속도를 위해 JPG·WebP 비교를 생략했습니다.','JPG/WebP comparison skipped for large images to reduce processing time.');result.append(p);
+          }
+        }
 
       }
     }catch(e){setStatus(e.message==='dimensions'?msg('출력 크기는 각 변 8192px 이하, 총 3천만 픽셀 이하여야 합니다.','Output must be at most 8192px per side and 30 million pixels.'):e.message==='sharpen-limit'?msg('선명도 보정은 1,200만 픽셀 이하에서만 지원합니다.','Sharpening is limited to 12 million pixels.'):e.message==='unsupported'?msg('이 브라우저는 선택한 출력 형식을 지원하지 않습니다.','This browser does not support the selected output format.'):msg('변환에 실패했습니다. 파일 또는 설정을 확인하세요.','Processing failed. Check the file and settings.'),true);}
-    finally{locked=false;$('img-run').disabled=false;}
+    finally{locked=false;$('img-run').disabled=false;inp.disabled=false;}
   });
   const quality=$('quality');if(quality)quality.addEventListener('input',()=>$('quality-value').textContent=quality.value+'%');
   function updateResize(){
@@ -98,9 +155,10 @@
     const w=Number($('new-width').value),h=Number($('new-height').value);
     const info=$('resize-info');
     if(info)info.textContent=method==='free'?msg('가로·세로를 독립적으로 입력합니다. 이미지가 늘어날 수 있습니다.','Width and height are independent; image may be distorted.'):
-      method==='custom'?msg('입력한 가로:세로 비율을 기준으로 높이를 자동 계산합니다.','Height is calculated from your custom width:height ratio.'):
+      method==='custom'?msg('입력한 비율에 따라 출력 크기가 정해지고, 자르기·여백·늘리기 방법을 선택할 수 있습니다.','Custom ratio sets the output dimensions; choose crop, pad or stretch.'):
       msg('원본 이미지의 가로:세로 비율을 유지합니다.','Original aspect ratio is preserved.');
     const ratioInputs=$('custom-ratio-fields');if(ratioInputs)ratioInputs.hidden=method!=='custom';
+    const fitField=$('image-fit-field');if(fitField)fitField.hidden=method!=='custom';
   }
   if(mode==='resize'){
     $('resize-mode').addEventListener('change',()=>{updateResize();recalc('width');});
